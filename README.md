@@ -4,7 +4,38 @@ This repository contains a 1D numerical heat-conduction model written in Python.
 
 The files here report **simulation results from this model**. They are not experimental measurements, and they are not evidence that a real material will perform the same way.
 
-## What the code does
+## Main finding
+
+**With a realistic amount of phase-change material, the delay shrinks from +284% to about +40%, and most of it is not caused by melting.**
+
+The first model below treats the whole slab as if it stored heat like paraffin while weighing as much as ceramic. `composite_model.py` replaces that with a true mixture, where only part of the volume is PCM.
+
+| PCM share of volume | Time for mid-depth to reach 100 C | Delay versus plain ceramic |
+| --- | ---: | ---: |
+| 0% (plain ceramic) | 25.7 s | |
+| 5% | 27.9 s | +2.2 s (+9%) |
+| 10% | 30.3 s | +4.6 s (+18%) |
+| 20% | 35.9 s | +10.2 s (+40%) |
+| 30% | 42.8 s | +17.1 s (+67%) |
+
+![Delay split into its causes](composite_delay_causes.png)
+
+At 20% PCM, lower conductivity accounts for 7.8 s of the 10.2 s delay and latent heat for 2.9 s. Lower heat storage takes 0.4 s back. The paraffin-like spheres help mainly because they are poor conductors, so **an inert filler that conducts equally badly would give most of the same benefit**, without adding something flammable.
+
+### Why these numbers can be trusted more
+
+- Plain ceramic reaches 100 C at 25.67 s in the solver and 25.68 s in the exact series solution.
+- Heat in equals heat stored to within rounding error.
+- Doubling the grid changes the 20% result by less than 0.1%.
+- Seven automated tests cover these checks.
+
+### What is still assumed
+
+- PCM is spread evenly as spheres, and conductivity follows the Maxwell-Eucken formula. That formula is least reliable at the 30% end.
+- Properties do not change with temperature, and the material never cracks, leaks or burns. Real paraffin would not survive near an 800 C face.
+- The split into causes uses Shapley averaging. A different accounting method would shift the shares somewhat.
+
+## What the original code does
 
 The script solves transient heat conduction through a 20 mm slab with the explicit finite-difference method.
 
@@ -26,14 +57,16 @@ The 100 C value is a chosen threshold for comparing the two numerical cases. It 
 
 ```bash
 pip install -r requirements.txt
-python3 heat_conduction_simulation.py
+python3 composite_model.py              # mixture model, main finding
+python3 heat_conduction_simulation.py   # original comparison
+pytest -q
 ```
 
-The script prints the parameters and numerical results, then saves the figures in this folder.
+The original script prints the parameters and numerical results, then saves the figures in this folder.
 
-## Current model results
+## Original model results
 
-These numbers come from running the current code.
+These numbers come from `heat_conduction_simulation.py`. They are an upper bound, since the whole slab is given paraffin-like heat capacity at ceramic density. Its control time (26.20 s) is also about 2% above the exact 25.68 s, because of a simpler insulated-boundary formula and a sampling point just past the center.
 
 | Quantity | Control ceramic | Simplified phase-change case |
 | --- | ---: | ---: |
@@ -77,5 +110,7 @@ A useful check: if latent heat is set to 0 and only the higher specific-heat val
 
 ## Files
 
-- `heat_conduction_simulation.py`: model and plotting code
+- `composite_model.py`: volume-fraction model, exact-solution check and cause split
+- `tests/`: automated checks
+- `heat_conduction_simulation.py`: original model and plotting code
 - `requirements.txt`: Python dependencies

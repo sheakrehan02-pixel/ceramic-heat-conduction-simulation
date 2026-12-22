@@ -6,7 +6,43 @@ The files here report **simulation results from this model**. They are not exper
 
 ## Main finding
 
-**With a realistic amount of phase-change material, the delay shrinks from +284% to about +40%, and most of it is not caused by melting.**
+**A heat-absorbing filler protects the cold side best when it reacts just *below* the temperature you are trying to stay under. Paraffin is not needed, and it burns.**
+
+Fire tests judge a wall by its cold face. ASTM E119 allows an average rise of 250 F (139 C), which is 164 C from a 25 C start. `filler_comparison.py` asks how long a 20 mm slab holds that limit with its hot face at 800 C and 20% of its volume replaced by a filler.
+
+| Filler, 20% of volume | Time to limit | Versus plain ceramic | Burns? |
+| --- | ---: | ---: | --- |
+| None | 98.4 s | | no |
+| Air pores | 106.4 s | +8% | no |
+| Magnesium hydroxide, reacts from about 310 C | 119.2 s | +21% | no |
+| Paraffin, melts near 50 C | 133.6 s | +36% | **yes** |
+| Aluminium hydroxide, reacts from about 190 C | 134.7 s | +37% | no |
+
+![Protection time against the temperature at which the filler absorbs heat](filler_reaction_temperature.png)
+
+The curve gives every filler the same heat absorption per volume and changes only *where* it happens. Absorbing between 120 and 180 C more than doubles the time (228 s against 106 s with no reaction). Above the limit the benefit falls quickly, because the cold face fails before most of the slab has reacted. Gypsum wallboard, which dehydrates between about 100 and 200 C in fire conditions, sits near this best range.
+
+### The result that could overturn this
+
+The hydroxide figures assume the filler conducts heat as well as the ceramic does (1.5 W/mK). If its particles conduct at 10 W/mK, the aluminium hydroxide gain of +37% becomes a **loss of 6%**. Measuring that conductivity is the first experiment to run.
+
+### Other things that are left out
+
+- Steam moves toward the cold side and condenses there. This model ignores that, and it could shorten the times.
+- A slab with hydroxide in it cannot be fired like normal ceramic, because firing would use up the reaction. It would need a cement or geopolymer binder.
+- No cracking, no change in strength, no shrinkage.
+- With the ISO 834 fire curve in place of a fixed 800 C, paraffin (+27%) edges out aluminium hydroxide (+23%) at 20 mm. At 40 mm they are level (+30% and +29%).
+
+### Sources for the values
+
+- Hydroxide heats and temperatures: [Hollingbery and Hull, review of huntite and hydromagnesite](https://clok.uclan.ac.uk/1139/1/1._The_thermal_decomposition_of_huntite_and_hydromagnesite_-_A_review.pdf), which reports 1170 to 1300 J/g from about 180 to 200 C for aluminium hydroxide, and a [table in Polymers 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7077728/table/polymers-12-00429-t002) for magnesium hydroxide.
+- Cold-face limit: [Gustaferro, ASTM STP44712S](https://store.astm.org/stp44712s.html).
+- Gypsum range: [HEFAT 2012 paper on plasterboard conductivity](https://core.ac.uk/download/80906477.pdf).
+- Heat capacities of the hydroxides and the 100 C width of each reaction are round-number assumptions.
+
+## Earlier question: how much of the paraffin delay is melting?
+
+**With a realistic amount of paraffin, the mid-depth delay shrinks from +284% to about +40%, and most of it is not caused by melting.**
 
 The first model below treats the whole slab as if it stored heat like paraffin while weighing as much as ceramic. `composite_model.py` replaces that with a true mixture, where only part of the volume is PCM.
 
@@ -20,14 +56,14 @@ The first model below treats the whole slab as if it stored heat like paraffin w
 
 ![Delay split into its causes](composite_delay_causes.png)
 
-At 20% PCM, lower conductivity accounts for 7.8 s of the 10.2 s delay and latent heat for 2.9 s. Lower heat storage takes 0.4 s back. The paraffin-like spheres help mainly because they are poor conductors, so **an inert filler that conducts equally badly would give most of the same benefit**, without adding something flammable.
+At 20% PCM, lower conductivity accounts for 7.8 s of the 10.2 s delay and latent heat for 2.9 s. Lower heat storage takes 0.4 s back. The spheres help mainly because they are poor conductors. An earlier version of this page concluded that any inert poor conductor would do nearly as well. That was only half right: a filler identical to paraffin except that it never melts keeps 76% of the cold-face gain, but real air pores keep only 23%, because they store almost no heat.
 
 ### Why these numbers can be trusted more
 
 - Plain ceramic reaches 100 C at 25.67 s in the solver and 25.68 s in the exact series solution.
 - Heat in equals heat stored to within rounding error.
 - Doubling the grid changes the 20% result by less than 0.1%.
-- Seven automated tests cover these checks.
+- Automated tests cover these checks.
 
 ### What is still assumed
 
@@ -57,7 +93,8 @@ The 100 C value is a chosen threshold for comparing the two numerical cases. It 
 
 ```bash
 pip install -r requirements.txt
-python3 composite_model.py              # mixture model, main finding
+python3 filler_comparison.py            # four fillers, fire-test limit, main finding
+python3 composite_model.py              # mixture model, what causes the delay
 python3 heat_conduction_simulation.py   # original comparison
 pytest -q
 ```
@@ -110,6 +147,7 @@ A useful check: if latent heat is set to 0 and only the higher specific-heat val
 
 ## Files
 
+- `filler_comparison.py`: fillers compared at the cold face, reaction-temperature sweep
 - `composite_model.py`: volume-fraction model, exact-solution check and cause split
 - `tests/`: automated checks
 - `heat_conduction_simulation.py`: original model and plotting code
